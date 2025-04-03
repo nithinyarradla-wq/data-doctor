@@ -1,0 +1,146 @@
+# Example Data Doctor configuration
+# This file defines schema validation rules and anomaly detection settings
+
+tables:
+  orders:
+    severity: high
+    allow_schema_drift: false
+    columns:
+      - name: order_id
+        type: string
+        nullable: false
+        unique: true
+        min_length: 8
+        max_length: 36
+      - name: customer_id
+        type: string
+        nullable: false
+      - name: amount
+        type: float
+        nullable: false
+        min: 0
+      - name: status
+        type: string
+        nullable: false
+        allowed_values: [pending, processing, completed, cancelled, refunded]
+      - name: created_at
+        type: datetime
+        nullable: false
+      - name: updated_at
+        type: datetime
+        nullable: true
+
+    anomaly_checks:
+      volume:
+        enabled: true
+        min_rows: 100
+        max_rows: 1000000
+        use_historical: true
+        std_devs: 3.0
+      freshness:
+        enabled: true
+        column: created_at
+        max_age_hours: 24
+      distribution:
+        enabled: true
+        columns: [amount]
+        mean_std_devs: 3.0
+        stddev_change_pct: 50.0
+      null_rate:
+        enabled: true
+        columns: [customer_id, amount, status]
+        max_null_pct: 1.0
+        increase_threshold_pct: 0.5
+
+  customers:
+    severity: medium
+    columns:
+      - name: customer_id
+        type: string
+        nullable: false
+        unique: true
+      - name: email
+        type: string
+        nullable: false
+        pattern: "^[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\\.[a-zA-Z0-9-.]+$"
+      - name: name
+        type: string
+        nullable: false
+        min_length: 1
+        max_length: 255
+      - name: created_at
+        type: datetime
+        nullable: false
+      - name: is_active
+        type: bool
+        nullable: false
+
+    anomaly_checks:
+      volume:
+        enabled: true
+        use_historical: true
+      freshness:
+        enabled: false
+      null_rate:
+        enabled: true
+        max_null_pct: 5.0
+
+  products:
+    severity: low
+    allow_schema_drift: true
+    columns:
+      - name: product_id
+        type: string
+        nullable: false
+        unique: true
+      - name: name
+        type: string
+        nullable: false
+      - name: price
+        type: float
+        nullable: false
+        min: 0
+      - name: category
+        type: string
+        nullable: true
+        allowed_values: [electronics, clothing, food, books, other]
+      - name: stock_quantity
+        type: int
+        nullable: false
+        min: 0
+
+# Alert configuration
+alerts:
+  min_severity: medium
+  daily_digest: false
+
+  slack:
+    enabled: false
+    webhook_url: null  # Set via environment variable DQ_SLACK_WEBHOOK
+    channel: "#data-quality"
+    mention_users: []
+
+  email:
+    enabled: false
+    smtp_host: smtp.gmail.com
+    smtp_port: 587
+    from_address: alerts@example.com
+    to_addresses: []
+
+  webhook:
+    enabled: false
+    url: null
+    method: POST
+    headers:
+      Content-Type: application/json
+    payload_template:
+      text: "{message}"
+      severity: "{severity}"
+      table: "{table}"
+      timestamp: "{timestamp}"
+
+# Metrics store configuration
+metrics:
+  backend: sqlite
+  db_path: .dq_metrics/metrics.db
+  retention_days: 90
